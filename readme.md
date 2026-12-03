@@ -46,6 +46,15 @@
 | NTFY_USER                     | Ntf用户名，需要和密码一起设置。不使用留空。                                                                                                     |
 | NTFY_PASSWORD                 | Ntf密码，需要和用户名一起设置。不使用留空。                                                                                                     |
 | NTFY_TOKEN                    | Ntf token，和用户名密码的作用一致，优先级更高。不使用留空。                                                                                          |
+| QQBOT_APP_ID                  | QQ官方机器人的AppID（在[QQ开放平台](https://q.qq.com/)创建机器人后获取）。不使用留空。                                                                    |
+| QQBOT_APP_SECRET              | QQ官方机器人的AppSecret（ClientSecret）。不使用留空。                                                                                             |
+| QQBOT_OPENID                  | QQ官方机器人单聊接收者的用户OpenID，多个接收者用`\|`分隔。不使用留空。（与`QQBOT_GROUP_OPENID`、`QQBOT_CHANNEL_ID`至少配置一个）                                 |
+| QQBOT_GROUP_OPENID            | QQ官方机器人群聊接收者的GroupOpenID，多个接收者用`\|`分隔。不使用留空。                                                                                 |
+| QQBOT_CHANNEL_ID              | QQ官方机器人频道子频道的ChannelID，多个接收者用`\|`分隔。不使用留空。                                                                                   |
+| QQBOT_SANDBOX                 | QQ官方机器人是否使用沙箱环境，填`true`启用，默认关闭。                                                                                                |
+| SERVERCHAN_SENDKEY            | 方糖酱（Server酱）的SendKey，同时兼容Server酱·Turbo版（`SCT...`）和Server酱³（`sctp...`）。不使用留空。                                                    |
+| SERVERCHAN_CHANNEL            | 方糖酱（Server酱·Turbo版）指定推送消息通道，多个通道用`\|`分隔，eg:`9\|66`。不使用留空。                                                                      |
+| SERVERCHAN_OPENID             | 方糖酱（Server酱·Turbo版）消息抄送的openid，多个用`,`分隔。不使用留空。                                                                                  |
 
 ## docker
 
