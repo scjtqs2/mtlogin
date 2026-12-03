@@ -8,6 +8,8 @@ import (
 	"github.com/scjtqs2/mtlogin/lib/dingtalkrobot"
 	"github.com/scjtqs2/mtlogin/lib/feishu"
 	"github.com/scjtqs2/mtlogin/lib/ntfy"
+	"github.com/scjtqs2/mtlogin/lib/qqbot"
+	"github.com/scjtqs2/mtlogin/lib/serverchan"
 	"github.com/scjtqs2/mtlogin/lib/tgbot"
 	"math/rand"
 	"net/http"
@@ -57,6 +59,15 @@ type Config struct {
 	NtfyUser                     string `yaml:"ntfy_user"`                          // ntfy用户名
 	NtfyPassword                 string `yaml:"ntfy_password"`                      // ntfy密码
 	NtfyToken                    string `yaml:"ntfy_token"`                         // ntfy token
+	QQBotAppID                   string `yaml:"qqbot_app_id"`                       // QQ官方机器人AppID
+	QQBotAppSecret               string `yaml:"qqbot_app_secret"`                   // QQ官方机器人AppSecret
+	QQBotOpenID                  string `yaml:"qqbot_openid"`                       // QQ官方机器人单聊用户OpenID，多个用|分隔
+	QQBotGroupOpenID             string `yaml:"qqbot_group_openid"`                 // QQ官方机器人群聊GroupOpenID，多个用|分隔
+	QQBotChannelID               string `yaml:"qqbot_channel_id"`                   // QQ官方机器人频道子频道ChannelID，多个用|分隔
+	QQBotSandbox                 bool   `yaml:"qqbot_sandbox"`                      // QQ官方机器人是否使用沙箱环境
+	ServerChanSendKey            string `yaml:"serverchan_sendkey"`                 // 方糖酱（Server酱）SendKey，兼容Turbo版和Server酱³
+	ServerChanChannel            string `yaml:"serverchan_channel"`                 // 方糖酱（Server酱）指定推送通道（可选）
+	ServerChanOpenID             string `yaml:"serverchan_openid"`                  // 方糖酱（Server酱）消息抄送OpenID（可选）
 }
 
 const (
@@ -68,6 +79,7 @@ type Jobserver struct {
 	Cron        *cron.Cron
 	cfg         *Config
 	client      *Client
+	qqBot       *qqbot.QQBot
 	failedCount int // 失败次数
 	cookieMode  string
 }
@@ -92,6 +104,9 @@ func NewJobserver(cfg *Config) (*Jobserver, error) {
 	s.client.MTeamAuth = cfg.MTeamAuth
 	s.client.did = cfg.Did
 	s.cookieMode = os.Getenv("COOKIE_MODE")
+	if cfg.QQBotAppID != "" && cfg.QQBotAppSecret != "" {
+		s.qqBot = qqbot.NewQQBot(cfg.QQBotAppID, cfg.QQBotAppSecret, cfg.QQBotSandbox)
+	}
 
 	return s, nil
 }
@@ -176,6 +191,12 @@ func (j *Jobserver) sendErrorNotification(err error) {
 	if j.cfg.NtfyUrl != "" && j.cfg.NtfyTopic != "" {
 		j.sendNtfyMessage(message)
 	}
+	if j.cfg.QQBotAppID != "" && j.cfg.QQBotAppSecret != "" {
+		j.sendQQBotMessage(message)
+	}
+	if j.cfg.ServerChanSendKey != "" {
+		j.sendServerChanMessage("M-Team 登录保活失败", message)
+	}
 }
 
 func (j *Jobserver) sendSuccessNotification() {
@@ -206,6 +227,12 @@ func (j *Jobserver) sendSuccessNotification() {
 	}
 	if j.cfg.NtfyUrl != "" && j.cfg.NtfyTopic != "" {
 		j.sendNtfyMessage(message)
+	}
+	if j.cfg.QQBotAppID != "" && j.cfg.QQBotAppSecret != "" {
+		j.sendQQBotMessage(message)
+	}
+	if j.cfg.ServerChanSendKey != "" {
+		j.sendServerChanMessage("M-Team 登录保活通知", message)
 	}
 }
 
@@ -285,6 +312,68 @@ func (j *Jobserver) sendNtfyMessage(message string) {
 		}
 	} else {
 		log.Errorf("ntfy 缺少服务地址和主题")
+	}
+}
+
+// sendQQBotMessage 给 QQ 官方机器人发送消息
+func (j *Jobserver) sendQQBotMessage(message string) {
+	if j.cfg.QQBotAppID == "" || j.cfg.QQBotAppSecret == "" {
+		log.Errorf("qqbot 缺少 AppID 或 AppSecret")
+		return
+	}
+	if j.cfg.QQBotOpenID == "" && j.cfg.QQBotGroupOpenID == "" && j.cfg.QQBotChannelID == "" {
+		log.Errorf("qqbot 至少需要配置 QQBOT_OPENID、QQBOT_GROUP_OPENID 或 QQBOT_CHANNEL_ID 之一")
+		return
+	}
+	bot := j.qqBot
+	if bot == nil {
+		bot = qqbot.NewQQBot(j.cfg.QQBotAppID, j.cfg.QQBotAppSecret, j.cfg.QQBotSandbox)
+		j.qqBot = bot
+	}
+	if j.cfg.QQBotOpenID != "" {
+		for _, openID := range strings.Split(j.cfg.QQBotOpenID, "|") {
+			openID = strings.TrimSpace(openID)
+			if openID == "" {
+				continue
+			}
+			if err := bot.SendC2CMessage(openID, message); err != nil {
+				log.Errorf("qqbot 单聊推送失败(openid=%s): %v", openID, err)
+			}
+		}
+	}
+	if j.cfg.QQBotGroupOpenID != "" {
+		for _, groupOpenID := range strings.Split(j.cfg.QQBotGroupOpenID, "|") {
+			groupOpenID = strings.TrimSpace(groupOpenID)
+			if groupOpenID == "" {
+				continue
+			}
+			if err := bot.SendGroupMessage(groupOpenID, message); err != nil {
+				log.Errorf("qqbot 群聊推送失败(group_openid=%s): %v", groupOpenID, err)
+			}
+		}
+	}
+	if j.cfg.QQBotChannelID != "" {
+		for _, channelID := range strings.Split(j.cfg.QQBotChannelID, "|") {
+			channelID = strings.TrimSpace(channelID)
+			if channelID == "" {
+				continue
+			}
+			if err := bot.SendChannelMessage(channelID, message); err != nil {
+				log.Errorf("qqbot 频道推送失败(channel_id=%s): %v", channelID, err)
+			}
+		}
+	}
+}
+
+// sendServerChanMessage 给方糖酱（Server酱）发送消息
+func (j *Jobserver) sendServerChanMessage(title, message string) {
+	if j.cfg.ServerChanSendKey != "" {
+		sc := serverchan.NewServerChan(j.cfg.ServerChanSendKey, j.cfg.ServerChanChannel, j.cfg.ServerChanOpenID)
+		if err := sc.Send(title, message); err != nil {
+			log.Errorf("方糖酱推送失败: %v", err)
+		}
+	} else {
+		log.Errorf("方糖酱缺少 SendKey")
 	}
 }
 

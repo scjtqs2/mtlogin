@@ -160,6 +160,35 @@ func main() {
 	if os.Getenv("NTFY_TOKEN") != "" {
 		cfg.NtfyToken = os.Getenv("NTFY_TOKEN")
 	}
+	// QQ 官方 Bot 推送
+	if os.Getenv("QQBOT_APP_ID") != "" {
+		cfg.QQBotAppID = os.Getenv("QQBOT_APP_ID")
+	}
+	if os.Getenv("QQBOT_APP_SECRET") != "" {
+		cfg.QQBotAppSecret = os.Getenv("QQBOT_APP_SECRET")
+	}
+	if os.Getenv("QQBOT_OPENID") != "" {
+		cfg.QQBotOpenID = os.Getenv("QQBOT_OPENID")
+	}
+	if os.Getenv("QQBOT_GROUP_OPENID") != "" {
+		cfg.QQBotGroupOpenID = os.Getenv("QQBOT_GROUP_OPENID")
+	}
+	if os.Getenv("QQBOT_CHANNEL_ID") != "" {
+		cfg.QQBotChannelID = os.Getenv("QQBOT_CHANNEL_ID")
+	}
+	if os.Getenv("QQBOT_SANDBOX") == "true" {
+		cfg.QQBotSandbox = true
+	}
+	// 方糖酱（Server酱）推送
+	if os.Getenv("SERVERCHAN_SENDKEY") != "" {
+		cfg.ServerChanSendKey = os.Getenv("SERVERCHAN_SENDKEY")
+	}
+	if os.Getenv("SERVERCHAN_CHANNEL") != "" {
+		cfg.ServerChanChannel = os.Getenv("SERVERCHAN_CHANNEL")
+	}
+	if os.Getenv("SERVERCHAN_OPENID") != "" {
+		cfg.ServerChanOpenID = os.Getenv("SERVERCHAN_OPENID")
+	}
 	job, err := NewJobserver(cfg)
 	if err != nil {
 		panic(err)
